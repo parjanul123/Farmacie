@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard Farmacist</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background-color: #f4f6fb;
+      padding: 40px;
+    }
+    h1 { color: #007bff; }
+    h2 { margin-top: 30px; color: #444; }
+    .section {
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: left;
+    }
+    th { background-color: #f0f7ff; }
+    .btn {
+      display: inline-block;
+      background-color: #007bff;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { background-color: #0056b3; }
+  </style>
+</head>
+<body>
+
+  <h1>💊 Bun venit, {{ farmacist.user.username }}</h1>
+
+  <!-- 🧾 SECȚIUNEA 1: SOLICITĂRI DE LA CLIENȚI -->
+  <div class="section">
+    <h2>📩 Solicitări de la clienți</h2>
+    <div id="solicitari-area">
+    {% if solicitari %}
+      <table>
+        <thead>
+        <tr>
+          <th>Client</th>
+          <th>Mesaj</th>
+          <th>Data cererii</th>
+          <th>Acțiune</th>
+        </tr>
+        </thead>
+        <tbody id="solicitari-tbody">
+        {% for s in solicitari %}
+          <tr data-id="{{ s.id }}" data-rezolvat="{{ s.rezolvat|yesno:'1,0' }}" {% if s.preluat_de %}data-preluat="{{ s.preluat_de.user.username }}"{% else %}data-preluat=""{% endif %}>
+            <td>{{ s.client.user.username }}</td>
+            <td>{{ s.mesaj|default:"-" }}</td>
+            <td>{{ s.data|date:"d.m.Y H:i" }}</td>
+            <td class="actions">
+              {% if not s.preluat_de and not s.rezolvat %}
+                <button class="btn preia-btn" data-id="{{ s.id }}">Preia</button>
+              {% elif s.preluat_de and s.preluat_de.user == request.user %}
+                <button class="btn open-chat-btn" data-id="{{ s.id }}">Deschide chat</button>
+                {% if not s.rezolvat %}
+                  <button class="btn" style="background:#28a745; margin-left:8px;" data-id="{{ s.id }}" onclick="inchideSolicitare({{ s.id }})">Închide</button>
+                {% else %}
+                  <span style="color:#888; margin-left:8px;">(Închisă)</span>
+                {% endif %}
+                <div class="chat-container" id="chat-{{ s.id }}" style="display:none; margin-top:10px;"></div>
+              {% elif s.preluat_de and s.preluat_de.user != request.user %}
+                <em>Preluată de {{ s.preluat_de.user.username }}{% if s.rezolvat %} (Închisă){% endif %}</em>
+              {% elif s.rezolvat %}
+                <em>Închisă</em>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p id="no-solicitari">Nu există solicitări momentan.</p>
+    {% endif %}
+    </div>
+  </div>
+
+  <!-- 💊 SECȚIUNEA 2: GESTIONARE FARMACIE -->
+  <div class="section">
+    <h2>🏪 Gestionare Farmacie</h2>
+    <a href="{% url 'medicamente:adauga_medicament' %}?next={{ request.path }}" class="btn">➕ Adaugă medicament</a>
+    <button id="toggle-med-management" class="btn" style="background:#6c757d; margin-left:12px;">⚙️ Gestionare medicamente</button>
+
+    <div id="med-management" style="margin-top:18px; display:none;">
+      {% include 'Medicamente/_med_table.html' %}
+    </div>
+
+    <table>
+      <tr>
+        <th>Nume</th>
+        <th>Cantitate</th>
+        <th>Preț (lei)</th>
+      </tr>
+      {% for m in medicamente %}
+        <tr>
+          <td>{{ m.nume }}</td>
+          <td>{{ m.stoc }}</td>
+          <td>{{ m.pret }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3">Nu există medicamente în stoc.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+<script>
+(function(){
+  const toggle = document.getElementById('toggle-med-management');
+  const panel = document.getElementById('med-management');
+  if(toggle){
+    toggle.addEventListener('click', ()=>{
+      if(panel.style.display === 'none' || !panel.style.display){
+        panel.style.display = 'block';
+        toggle.textContent = '↪️ Ascunde gestionarea';
+      } else {
+        panel.style.display = 'none';
+        toggle.textContent = '⚙️ Gestionare medicamente';
+      }
+    });
+  }
+})();
+</script>
+
+<script>
+// Polling for new solicitări every 6 seconds
+const CURRENT_USER = '{{ request.user.username }}';
+let lastSolicitariIds = Array.from(document.querySelectorAll('#solicitari-tbody tr')).map(r => r.dataset.id);
+let chatIntervals = {}; // maps solicitare id -> interval id
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.startsWith(name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+const csrftoken = getCookie('csrftoken');
+
+function postForm(url, data){
+  return fetch(url, {
+    method: 'POST',
+    headers: {'X-CSRFToken': csrftoken},
+    body: new URLSearchParams(data)
+  }).then(r => r.json());
+}
+
+function preiaSolicitare(id){
+  postForm('/farmacist/preia-solicitare/', {id: id})
+    .then(resp => {
+      if(resp.ok){
+        // update row: show chat controls for current user
+        const tr = document.querySelector(`#solicitari-tbody tr[data-id='${id}']`);
+        if(tr){
+          const actions = tr.querySelector('.actions');
+          if(actions){
+            actions.innerHTML = `<button class="btn open-chat-btn" data-id="${id}">Deschide chat</button> <button class="btn" style="background:#28a745; margin-left:8px;" onclick="inchideSolicitare(${id})">Închide</button><div class="chat-container" id="chat-${id}" style="display:none; margin-top:10px;"></div>`;
+          }
+          tr.dataset.preluat = CURRENT_USER;
+        }
+      } else {
+        alert(resp.error || 'Nu s-a putut prelua solicitarea.');
+      }
+    })
+    .catch(err => { console.error(err); alert('Eroare la preluare'); });
+}
+
+function inchideSolicitare(id){
+  if(!confirm('Sigur vrei să închizi această solicitare?')) return;
+  postForm('/farmacist/inchide-solicitare/', {id: id})
+    .then(resp => {
+      if(resp.ok){
+        const tr = document.querySelector(`#solicitari-tbody tr[data-id='${id}']`);
+        if(tr){
+          const actions = tr.querySelector('.actions');
+          // if the current user preluated it, keep chat available and mark as closed
+          if(actions){
+            const chatEl = tr.querySelector(`#chat-${id}`) || document.createElement('div');
+            chatEl.id = `chat-${id}`;
+            chatEl.className = 'chat-container';
+            chatEl.style.display = 'block';
+            chatEl.style.marginTop = '10px';
+            actions.innerHTML = `<button class="btn open-chat-btn" data-id="${id}">Deschide chat</button> <span style=\"color:#888; margin-left:8px;\">(Închisă)</span>`;
+            actions.appendChild(chatEl);
+          }
+          tr.dataset.rezolvat = '1';
+        }
+        // do NOT stop message polling — keep chat active until user closes it like messenger
+      } else {
+        alert(resp.error || 'Nu s-a putut închide solicitarea.');
+      }
+    })
+    .catch(err => { console.error(err); alert('Eroare la închidere'); });
+}
+
+function openChat(id){
+  const chat = document.getElementById(`chat-${id}`);
+  if(!chat) return;
+  if(chat.style.display === 'none' || !chat.style.display){
+    // show and load messages
+    chat.style.display = 'block';
+    chat.innerHTML = `<div class="messages" id="messages-${id}" style="max-height:200px; overflow:auto; border:1px solid #eee; padding:8px; background:#fff;"></div><div style="margin-top:6px;"><input type='text' id='msg-input-${id}' placeholder='Scrie mesaj...' style='width:70%'><button onclick="sendMessage(${id})">Trimite</button></div>`;
+    loadMessages(id);
+    // start polling messages every 3s
+    if(chatIntervals[id]){ clearInterval(chatIntervals[id]); }
+    chatIntervals[id] = setInterval(()=>loadMessages(id), 3000);
+  } else {
+    chat.style.display = 'none';
+    if(chatIntervals[id]){ clearInterval(chatIntervals[id]); delete chatIntervals[id]; }
+  }
+}
+
+function linkifyMedLinks(text){
+  // transformă /medicamente/lista_medicamente?q=... în hyperlink absolut
+  return text.replace(/(\/medicamente\/lista_medicamente\?q=[^\s]+)/g, function(url){
+    let full = url;
+    if(!/^https?:/.test(url)) full = window.location.origin + url;
+    return `<a href="${full}" target="_blank">${url}</a>`;
+  });
+}
+function linkifyAllLinks(text){
+  // 1. /medicamente/lista_medicamente?q=... → absolut
+  text = text.replace(/(\/medicamente\/lista_medicamente\?q=[^\s]+)/g, function(url){
+    let full = url;
+    if(!/^https?:/.test(url)) full = window.location.origin + url;
+    return `<a href=\"${full}\" target=\"_blank\">${url}</a>`;
+  });
+  // 2. http(s)://... sau www....
+  text = text.replace(/((https?:\/\/|www\.)[^\s<]+)/gi, function(url){
+    let full = url;
+    if(url.startsWith('www.')) full = 'http://' + url;
+    return `<a href=\"${full}\" target=\"_blank\">${url}</a>`;
+  });
+  return text;
+}
+function loadMessages(id){
+  fetch(`/farmacist/mesaje-solicitare/${id}/`)
+    .then(r => r.json())
+    .then(data => {
+      if(!data.ok) return;
+      const box = document.getElementById(`messages-${id}`);
+      if(!box) return;
+      box.innerHTML = '';
+      data.mesaje.forEach(m => {
+        const el = document.createElement('div');
+        let msgHtml = escapeHtml(m.mesaj);
+        msgHtml = linkifyAllLinks(msgHtml);
+        el.innerHTML = `<b>${escapeHtml(m.sender)}</b>: ${msgHtml} <span style='color:#999; font-size:0.8em;'>${m.data}</span>`;
+        box.appendChild(el);
+      });
+      box.scrollTop = box.scrollHeight;
+    })
+    .catch(err => console.error('Eroare la încărcare mesaje:', err));
+}
+
+function sendMessage(id){
+  const input = document.getElementById(`msg-input-${id}`);
+  if(!input || !input.value.trim()) return;
+  const text = input.value.trim();
+  postForm('/farmacist/trimite-mesaj-solicitare/', {id: id, mesaj: text})
+    .then(resp => {
+      if(resp.ok){
+        input.value = '';
+        loadMessages(id);
+      } else {
+        alert(resp.error || 'Eroare la trimitere mesaj.');
+      }
+    })
+    .catch(err => { console.error(err); alert('Eroare la trimitere mesaj'); });
+}
+
+function escapeHtml(s){ return (s+'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// event delegation for preia & open-chat buttons
+document.addEventListener('click', function(e){
+  if(e.target && e.target.matches('.preia-btn')){
+    const id = e.target.dataset.id;
+    preiaSolicitare(id);
+  }
+  if(e.target && e.target.matches('.open-chat-btn')){
+    const id = e.target.dataset.id;
+    openChat(id);
+  }
+});
+
+function checkSolicitari(){
+  fetch('/farmacist/ultime-solicitari/')
+    .then(r => r.json())
+    .then(data => {
+      const results = data.results || [];
+      const tbody = document.getElementById('solicitari-tbody');
+      const noElem = document.getElementById('no-solicitari');
+      if(!results.length){ return; }
+
+      // Update or insert solicitări
+      results.reverse().forEach(item => {
+        let tr = document.querySelector(`#solicitari-tbody tr[data-id='${item.id}']`);
+        if(!tr){
+          tr = document.createElement('tr');
+          tr.dataset.id = item.id;
+          tr.dataset.preluat = item.preluat_de || '';
+          tr.dataset.rezolvat = item.rezolvat ? '1' : '0';
+          tr.innerHTML = `<td>${escapeHtml(item.client)}</td><td>${escapeHtml(item.mesaj)}</td><td>${escapeHtml(item.data)}</td><td class='actions'></td>`;
+          if(tbody){ tbody.insertBefore(tr, tbody.firstChild); }
+          lastSolicitariIds.push(String(item.id));
+          if(noElem){ noElem.remove(); }
+        }
+
+        // update action cell based on status
+        const actions = tr.querySelector('.actions');
+        // If pharmacist currently has the chat open, preserve it (don't overwrite/hide it during polling)
+        const existingChat = tr.querySelector('.chat-container');
+        const chatVisible = existingChat && existingChat.style.display === 'block';
+        if(chatVisible){
+          // update state labels without destroying the chat DOM
+          if(item.rezolvat && !actions.querySelector('.closed-label')){
+            const span = document.createElement('span');
+            span.className = 'closed-label';
+            span.style.color = '#888'; span.style.marginLeft = '8px';
+            span.textContent = '(Închisă)';
+            actions.appendChild(span);
+            tr.dataset.rezolvat = '1';
+          }
+          tr.dataset.preluat = item.preluat_de || '';
+          return; // keep the chat as-is
+        }
+
+        if(item.rezolvat){
+          // If resolved, allow the pharmacist who preluated it to still open chat; others just see closed
+          if(item.preluat_de === CURRENT_USER){
+            actions.innerHTML = `<button class="btn open-chat-btn" data-id="${item.id}">Deschide chat</button> <span style="color:#888; margin-left:8px;">(Închisă)</span><div class="chat-container" id="chat-${item.id}" style="display:none; margin-top:10px;"></div>`;
+            tr.dataset.preluat = CURRENT_USER;
+          } else {
+            actions.innerHTML = '<em>Închisă</em>';
+            tr.dataset.preluat = item.preluat_de || '';
+          }
+          tr.dataset.rezolvat = '1';
+        } else if(!item.preluat_de){
+          // not taken yet
+          actions.innerHTML = `<button class="btn preia-btn" data-id="${item.id}">Preia</button>`;
+          tr.dataset.preluat = '';
+        } else if(item.preluat_de === CURRENT_USER){
+          actions.innerHTML = `<button class="btn open-chat-btn" data-id="${item.id}">Deschide chat</button> <button class="btn" style="background:#28a745; margin-left:8px;" onclick="inchideSolicitare(${item.id})">Închide</button><div class="chat-container" id="chat-${item.id}" style="display:none; margin-top:10px;"></div>`;
+          tr.dataset.preluat = CURRENT_USER;
+        } else {
+          actions.innerHTML = `<em>Preluată de ${escapeHtml(item.preluat_de)}</em>`;
+          tr.dataset.preluat = item.preluat_de || '';
+        }
+      });
+    })
+    .catch(err => console.error('Eroare la poll solicitări:', err));
+}
+setInterval(checkSolicitari, 6000);
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,109 @@
+{% load static %}
+<style>
+  /* Prevent the fixed cart button from overlapping page headers */
+  body { padding-top: 56px; }
+  .cart-button { position: fixed; top: 18px; right: 18px; z-index: 9999; }
+  .cart-btn { background:#007bff;color:white;padding:6px 8px;border-radius:20px;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:0.95rem }
+  .cart-dropdown { display:none; position:absolute; right:0; top:40px; width:320px; background:white; border:1px solid #ddd; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.12); }
+  .cart-dropdown.show { display:block; }
+  .cart-list { max-height:280px; overflow:auto; padding:10px; }
+  .cart-list li { display:flex; justify-content:space-between; padding:8px 6px; border-bottom:1px solid #f0f0f0 }
+  .cart-footer { padding:10px; display:flex; gap:8px; justify-content:space-between; }
+</style>
+<div class="cart-button" id="global-cart-button" aria-live="polite">
+  <button class="cart-btn" id="cart-toggle" title="Vizualizează coș">
+    🧺<span id="cart-count" style="font-weight:700">0</span>
+  </button>
+  <div class="cart-dropdown" id="cart-dropdown">
+    <div class="cart-list"><ul id="cart-items" style="list-style:none;margin:0;padding:0"></ul></div>
+    <div class="cart-footer">
+      <a href="{% url 'cos_client' %}" class="btn" style="background:#6c757d;color:white;padding:8px;border-radius:6px;text-decoration:none">Vezi coș</a>
+      <button id="place-order" class="btn" style="background:#28a745">Plasează comanda</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const toggle = document.getElementById('cart-toggle');
+  const dropdown = document.getElementById('cart-dropdown');
+  const itemsUl = document.getElementById('cart-items');
+  const countSpan = document.getElementById('cart-count');
+  const placeBtn = document.getElementById('place-order');
+
+  function getCsrf(){
+    function getCookie(name){
+      let cookieValue = null;
+      if (document.cookie && document.cookie !== ''){
+        const cookies = document.cookie.split(';');
+        for (let i=0;i<cookies.length;i++){
+          const c = cookies[i].trim();
+          if (c.substring(0, name.length+1) === (name + '=')) { cookieValue = decodeURIComponent(c.substring(name.length+1)); break }
+        }
+      }
+      return cookieValue;
+    }
+    return getCookie('csrftoken');
+  }
+
+  async function refresh(){
+    try{
+      const res = await fetch('/client/cos-json/');
+      if(!res.ok){
+        // likely unauthenticated or no access — hide items
+        itemsUl.innerHTML = '<li style="padding:10px;color:#666">(Loghează-te pentru a folosi coșul)</li>';
+        countSpan.textContent = 0;
+        placeBtn.disabled = true;
+        return;
+      }
+      const data = await res.json();
+      const items = data.results || [];
+      itemsUl.innerHTML = '';
+      if(!items.length){ itemsUl.innerHTML = '<li style="padding:10px;color:#666">Coșul este gol.</li>'; }
+      else{
+        items.forEach(it => {
+          const li = document.createElement('li');
+          li.innerHTML = `<span>${it.nume} x ${it.cantitate}</span><span>${it.pret} lei</span>`;
+          itemsUl.appendChild(li);
+        });
+        placeBtn.disabled = false;
+      }
+      countSpan.textContent = data.count || 0;
+    }catch(e){ console.error('Eroare la încărcare coș:', e); }
+  }
+
+  // Toggle dropdown
+  toggle.addEventListener('click', (e)=>{ dropdown.classList.toggle('show'); refresh(); });
+  // Close on outside click
+  document.addEventListener('click',(e)=>{ if(!document.getElementById('global-cart-button').contains(e.target)) dropdown.classList.remove('show'); });
+
+  // Place order handler
+  placeBtn.addEventListener('click', async ()=>{
+    if(!confirm('Plasezi comanda pentru articolele din coș?')) return;
+    try{
+      const res = await fetch('{% url "finalizeaza_cos" %}', {method:'POST', headers:{'X-CSRFToken': getCsrf()}});
+      if(res.ok){ alert('Comanda a fost plasată.'); dropdown.classList.remove('show'); refresh(); location.reload(); }
+      else alert('Eroare la plasare comanda');
+    }catch(e){ console.error(e); alert('Eroare la plasare comanda'); }
+  });
+
+  // Global handler: capture clicks on add-to-cart links with class 'ajax-add'
+  document.addEventListener('click', async (e)=>{
+    const target = e.target.closest('a.ajax-add');
+    if(!target) return;
+    e.preventDefault();
+    const mid = target.dataset.pk;
+    try{
+      const res = await fetch('/client/adauga-in-cos-ajax/', {method:'POST', headers:{'X-CSRFToken': getCsrf()}, body: new URLSearchParams({'medicament_id': mid})});
+      if(res.ok){ const j = await res.json(); refresh(); // small feedback
+        target.textContent = '✅ Adăugat';
+        setTimeout(()=> target.textContent = '🛒 Adaugă în coș', 900);
+      } else { alert('Eroare la adăugare în coș'); }
+    }catch(err){ console.error(err); alert('Eroare la adăugare în coș'); }
+  });
+
+  // initialize
+  refresh();
+  // periodic refresh every 10s
+  setInterval(refresh, 10000);
+})();
+</script>

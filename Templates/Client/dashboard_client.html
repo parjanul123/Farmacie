@@ -1,0 +1,169 @@
+{% include 'partials/cart_button.html' %}
+
+<h2>Bun venit, {{ client.user.username }}! {% if cart_count and cart_count > 0 %}<small style="font-size:0.8rem;color:#007bff">🧺 Coș: {{ cart_count }}</small>{% endif %}</h2>
+
+<h3>📋 Rețetele primite</h3>
+{% if retete %}
+  <ul>
+    {% for r in retete %}
+      <li>
+        <strong>{{ r.reteta.diagnostic }}</strong> de la Dr. {{ r.reteta.doctor.user.username }}
+        <br>Medicamente:
+        <ul>
+          {% for med in r.reteta.medicamente.all %}
+            <li>
+              {{ med.nume }} –
+              {% if med.stoc > 0 %}
+                <a href="{% url 'cumpara_medicament' med.id %}">🛒 Cumpără</a>
+              {% else %}
+                <span style="color:red;">Fără stoc ❌</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Nu ai primit nicio rețetă încă.</p>
+{% endif %}
+
+<h3>🛍️ Comenzile tale</h3>
+{% if comenzi %}
+  <ul>
+    {% for c in comenzi %}
+      <li>{{ c.medicament.nume }} – {{ c.data|date:"d.m.Y H:i" }} – {{ c.status }}</li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Nu ai plasat nicio comandă.</p>
+{% endif %}
+
+<!-- Plasează o comandă: trimite utilizatorul la magazinul principal -->
+{% if magazin_principal %}
+  <p><a href="{% url 'medicamente:lista_medicamente' %}?magazin={{ magazin_principal.id }}" class="btn">🛒 Plasează o comandă la {{ magazin_principal.nume }}</a></p>
+{% else %}
+  <p><a href="{% url 'medicamente:lista_medicamente' %}" class="btn">🛒 Plasează o comandă</a></p>
+{% endif %}
+
+<h3>🆘 Ai nevoie de ajutor?</h3>
+<a href="{% url 'solicita_farmacist' %}">👉 Solicită ajutor unui farmacist</a>
+
+<h3>📨 Solicitări către farmacist</h3>
+{% if solicitari %}
+  <ul id="client-solicitari-list">
+    {% for s in solicitari %}
+      <li data-id="{{ s.id }}">
+        <strong>{{ s.data|date:"d.m.Y H:i" }}</strong> — {{ s.mesaj }}
+        <br>
+        {% if s.rezolvat %}
+          <em>Închisă</em>
+          <button onclick="toggleClientChat({{ s.id }})">Deschide chat</button>
+          <div id="client-chat-{{ s.id }}" style="display:none; margin-top:6px;"></div>
+        {% elif s.preluat_de %}
+          <em>Preluată de {{ s.preluat_de.user.username }}</em>
+          <button onclick="toggleClientChat({{ s.id }})">Deschide chat</button>
+          {% if not s.rezolvat %}
+            <button onclick="clientCloseSolicitare({{ s.id }})" style="margin-left:8px;">Închide solicitarea</button>
+          {% endif %}
+          <div id="client-chat-{{ s.id }}" style="display:none; margin-top:6px;"></div>
+        {% else %}
+          <em>Pendin - în așteptare</em>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Nu aveți solicitări către farmacist.</p>
+{% endif %}
+
+<script>
+function toggleClientChat(id){
+  const container = document.getElementById(`client-chat-${id}`);
+  if(!container) return;
+  if(container.style.display === 'none' || !container.style.display){
+    container.style.display = 'block';
+    container.innerHTML = `<div class="messages" id="client-messages-${id}" style="max-height:200px; overflow:auto; border:1px solid #eee; padding:8px; background:#fff;"></div><div style="margin-top:6px;"><input type='text' id='client-msg-input-${id}' placeholder='Scrie mesaj...' style='width:70%'><button onclick="clientSendMessage(${id})">Trimite</button></div>`;
+    clientLoadMessages(id);
+    container._interval = setInterval(()=>clientLoadMessages(id), 3000);
+  } else {
+    container.style.display = 'none';
+    if(container._interval){ clearInterval(container._interval); }
+  }
+}
+
+function linkifyMedLinks(text){
+  return text.replace(/(\/medicamente\/lista_medicamente\?q=[^\s]+)/g, function(url){
+    let full = url;
+    if(!/^https?:/.test(url)) full = window.location.origin + url;
+    return `<a href="${full}" target="_blank">${url}</a>`;
+  });
+}
+function linkifyAllLinks(text){
+  // 1. /medicamente/lista_medicamente?q=... → absolut
+  text = text.replace(/(\/medicamente\/lista_medicamente\?q=[^\s]+)/g, function(url){
+    let full = url;
+    if(!/^https?:/.test(url)) full = window.location.origin + url;
+    return `<a href=\"${full}\" target=\"_blank\">${url}</a>`;
+  });
+  // 2. http(s)://... sau www....
+  text = text.replace(/((https?:\/\/|www\.)[^\s<]+)/gi, function(url){
+    let full = url;
+    if(url.startsWith('www.')) full = 'http://' + url;
+    return `<a href=\"${full}\" target=\"_blank\">${url}</a>`;
+  });
+  return text;
+}
+function clientLoadMessages(id){
+  fetch(`/farmacist/mesaje-solicitare/${id}/`)
+    .then(r => r.json())
+    .then(data => {
+      if(!data.ok) return;
+      const box = document.getElementById(`client-messages-${id}`);
+      box.innerHTML = '';
+      data.mesaje.forEach(m => {
+        const el = document.createElement('div');
+        let msgHtml = m.mesaj.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        msgHtml = linkifyAllLinks(msgHtml);
+        el.innerHTML = `<b>${m.sender}</b>: ${msgHtml} <span style='color:#999; font-size:0.8em;'>${m.data}</span>`;
+        box.appendChild(el);
+      });
+      box.scrollTop = box.scrollHeight;
+    });
+}
+
+function clientSendMessage(id){
+  const input = document.getElementById(`client-msg-input-${id}`);
+  if(!input || !input.value.trim()) return;
+  const csrftoken = (document.cookie.split('; ').find(r=>r.startsWith('csrftoken='))||'').split('=')[1];
+  fetch('/farmacist/trimite-mesaj-solicitare/', {
+    method: 'POST',
+    headers: {'X-CSRFToken': csrftoken},
+    body: new URLSearchParams({id: id, mesaj: input.value.trim()})
+  }).then(r=>r.json()).then(resp=>{ if(resp.ok){ input.value=''; clientLoadMessages(id); } else { alert(resp.error||'Eroare: '+(resp.error||'')); } }).catch(err=>{ console.error(err); alert('Eroare la trimitere'); });
+}
+
+function clientCloseSolicitare(id){
+  if(!confirm('Sigur vrei să închizi această solicitare?')) return;
+  const csrftoken = (document.cookie.split('; ').find(r=>r.startsWith('csrftoken='))||'').split('=')[1];
+  fetch('/farmacist/inchide-solicitare/', {
+    method: 'POST',
+    headers: {'X-CSRFToken': csrftoken},
+    body: new URLSearchParams({id: id})
+  }).then(r=>r.json()).then(resp=>{
+    if(resp.ok){
+      const li = document.querySelector(`#client-solicitari-list li[data-id='${id}']`);
+      if(li){
+        const em = li.querySelector('em');
+        // update UI
+        li.querySelector('em')?.remove();
+        const closeLabel = document.createElement('em'); closeLabel.textContent = 'Închisă';
+        li.insertBefore(closeLabel, li.querySelector('button'));
+        // keep chat available
+      }
+    } else {
+      alert(resp.error || 'Nu s-a putut închide solicitarea.');
+    }
+  }).catch(err=>{ console.error(err); alert('Eroare la închidere'); });
+}
+</script>

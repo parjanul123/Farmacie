@@ -1,0 +1,7 @@
+<h2>Adaugă Doctor</h2>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Salvează</button>
+</form>
+<a href="{% url 'dashboard_manager' %}">← Înapoi</a>

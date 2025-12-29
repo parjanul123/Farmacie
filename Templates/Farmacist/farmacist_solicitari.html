@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <title>Solicitări Clienți</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background-color: #f5f7fb;
+      padding: 40px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    h1 { color: #007bff; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+    th { background: #eaf3ff; }
+  </style>
+</head>
+<body>
+  <h1>📩 Solicitări de la clienți</h1>
+
+  {% if solicitari %}
+    <table>
+      <tr>
+        <th>Client</th>
+        <th>Mesaj</th>
+        <th>Data</th>
+      </tr>
+      {% for s in solicitari %}
+      <tr>
+        <td>{{ s.client.user.username }}</td>
+        <td>{{ s.mesaj|default:"-" }}</td>
+        <td>{{ s.data|date:"d.m.Y H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>Nu există cereri momentan.</p>
+  {% endif %}
+
+  <br>
+  <a href="{% url 'dashboard_farmacist' %}">⬅ Înapoi la dashboard</a>
+</body>
+</html>

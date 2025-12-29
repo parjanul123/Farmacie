@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <title>Adaugă stoc</title>
+  <style>
+    body { font-family: "Segoe UI", sans-serif; background: #f4f6fb; padding: 40px; }
+    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.1); width: 400px; margin:auto }
+    input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; }
+    button { width:100%; padding:10px; background:#007bff; color:white; border:none; border-radius:6px }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>➕ Adaugă stoc pentru {{ medicament.nume }}</h2>
+    <p>Stoc curent: <strong>{{ medicament.stoc }}</strong></p>
+    <form method="post">
+      {% csrf_token %}
+      <label>Cantitate de adăugat:</label>
+      <input type="number" name="cantitate" min="1" required>
+      <button type="submit">Adaugă</button>
+    </form>
+    <br>
+    <a href="{% url 'lista_medicamente' %}">⬅ Înapoi la listă</a>
+  </div>
+</body>
+</html>

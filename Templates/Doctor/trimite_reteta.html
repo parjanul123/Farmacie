@@ -1,0 +1,32 @@
+<h2>Trimite Rețeta #{{ reteta.id }}</h2>
+<p><b>Diagnostic:</b> {{ reteta.diagnostic }}</p>
+{% if error %}
+  <p style="color:red;">{{ error }}</p>
+{% endif %}
+
+<h3>Medicamente:</h3>
+<ul>
+  {% for med in reteta.medicamente.all %}
+    <li>{{ med.nume }} ({{ med.stoc }} în stoc)</li>
+  {% endfor %}
+</ul>
+
+<form method="post">
+    {% csrf_token %}
+    <h3>Selectează pacienții:</h3>
+    <table border="1" cellpadding="5">
+        <tr><th></th><th>Nume</th><th>Email</th><th>Telefon</th></tr>
+        {% for c in clienti %}
+        <tr>
+            <td><input type="checkbox" name="clienti" value="{{ c.id }}"></td>
+            <td>{{ c.user.username }}</td>
+            <td>{{ c.user.email }}</td>
+            <td>{{ c.telefon }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <br>
+    <button type="submit">📤 Trimite rețeta</button>
+</form>
+
+<a href="{% url 'dashboard_doctor' %}">⬅ Înapoi</a>

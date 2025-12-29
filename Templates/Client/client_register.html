@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Înregistrare Client</title>
+    <style>
+        body { font-family: Arial; background: #eef3f9; text-align: center; }
+        form { background: white; display: inline-block; padding: 25px; border-radius: 10px; box-shadow: 0 0 10px #ccc; margin-top: 80px; }
+        input { margin: 10px; padding: 10px; width: 250px; }
+        button { padding: 10px 25px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #218838; }
+    </style>
+</head>
+<body>
+
+<h2>Creare cont Client 🆕</h2>
+
+{% if error %}
+<p style="color:red;">{{ error }}</p>
+{% endif %}
+{% if success %}
+<p style="color:green;">{{ success }}</p>
+{% endif %}
+
+{% if form and form.errors %}
+  <div style="color:red; margin-bottom:10px; text-align:left; display:inline-block;">
+    {% for field in form %}
+      {% for error in field.errors %}
+        <div><strong>{{ field.label }}:</strong> {{ error }}</div>
+      {% endfor %}
+    {% endfor %}
+    {% for error in form.non_field_errors %}
+      <div>{{ error }}</div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<form method="POST">
+    {% csrf_token %}
+    <input type="text" name="nume" placeholder="Nume complet" required value="{{ form.nume.value|default:'' }}"><br>
+    <small style="color:#666; display:block; margin-bottom:6px;">Username-ul va fi generat automat din nume/email.</small>
+    <input type="email" name="email" placeholder="Email" required value="{{ form.email.value|default:'' }}"><br>
+    <input type="password" name="password" placeholder="Parolă" required><br>
+    <button type="submit">Creează cont</button>
+</form>
+
+<p>Ai deja cont? <a href="{% url 'login_client' %}">Autentifică-te aici</a></p>
+
+</body>
+</html>

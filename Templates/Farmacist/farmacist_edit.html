@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Actualizare profil farmacist</title>
+    <style>
+        body { 
+            font-family: Arial; 
+            background: #f4f7fb; 
+            text-align: center; 
+        }
+        form {
+            background: #fff;
+            display: inline-block;
+            padding: 25px;
+            margin-top: 80px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            text-align: left;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 25px;
+            background: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        a {
+            display: inline-block;
+            margin-top: 15px;
+            color: #007BFF;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+<h2>🔧 Actualizează profilul tău, {{ farmacist.user.username }}</h2>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">💾 Salvează modificările</button>
+</form>
+
+<a href="{% url 'dashboard_farmacist' %}">⬅ Înapoi la Dashboard</a>
+
+</body>
+</html>

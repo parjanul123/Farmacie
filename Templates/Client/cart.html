@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <title>Coșul meu</title>
+  <style>
+    body{font-family:Arial;margin:30px;background:#f6f8fa}
+    .card{background:white;padding:20px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.08)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}
+    .btn{background:#007bff;color:white;padding:8px 12px;border-radius:6px;text-decoration:none}
+  </style>
+</head>
+<body>
+  <h2>🧺 Coșul tău</h2>
+  <div class="card">
+    {% if cos %}
+      <table>
+        <tr><th>Medicament</th><th>Cantitate</th><th>Preț</th><th></th></tr>
+        {% for c in cos %}
+          <tr>
+            <td>{{ c.medicament.nume }}</td>
+            <td>{{ c.cantitate }}</td>
+            <td>{{ c.medicament.pret }}</td>
+            <td>
+              <form method="post" action="{% url 'sterge_din_cos' c.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn" style="background:#dc3545">Șterge</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+      <form method="post" action="{% url 'finalizeaza_cos' %}" style="margin-top:12px">
+        {% csrf_token %}
+        <button type="submit" class="btn">✅ Finalizează comanda</button>
+        <a href="{% url 'medicamente:lista_medicamente' %}" class="btn" style="background:#6c757d;margin-left:8px">Continuă cumpărăturile</a>
+      </form>
+    {% else %}
+      <p>Coșul este gol.</p>
+      <a href="{% url 'medicamente:lista_medicamente' %}" class="btn">Vezi medicamente</a>
+    {% endif %}
+  </div>
+</body>
+</html>

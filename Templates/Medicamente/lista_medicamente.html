@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+{% load user_extras %}
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Lista medicamentelor</title>
+</head>
+<body>
+    {% include 'partials/cart_button.html' %}
+    {% if user.is_authenticated and not user|has_farmacist %}
+      <div style="position:fixed; left:14px; top:14px; z-index:9999;">
+        <a href="{% url 'dashboard_client' %}" style="background:#6c757d;color:white;padding:8px 10px;border-radius:6px;text-decoration:none">⬅ Înapoi la dashboard</a>
+      </div>
+    {% endif %}
+    <h1>Lista medicamentelor</h1>
+
+    {% if magazin %}
+      <h3>Magazin: {{ magazin.nume }}</h3>
+    {% endif %}
+
+    {% if user.is_authenticated and user|has_farmacist %}
+        <a href="{% url 'medicamente:adauga_medicament' %}">➕ Adaugă medicament</a>
+    {% endif %}
+
+    {% include 'Medicamente/_med_table.html' %}
+
+    {% if user.is_authenticated and not user|has_farmacist %}
+      <p>Apasă pe 🛒 pentru a adăuga un articol la comanda ta.</p>
+    {% endif %}
+
+
+<!-- Inline popup for adding/subtracting stock -->
+<div id="stock-popup" style="display:none; position:absolute; z-index:9999; background:white; border:1px solid #ddd; padding:10px; border-radius:8px; box-shadow:0 3px 12px rgba(0,0,0,0.12); width:220px;">
+  <div style="font-weight:600" id="stock-popup-title">Adaugă stoc</div>
+  <form id="stock-popup-form" method="post" style="margin-top:8px">
+    {% csrf_token %}
+    <input type="number" name="cantitate" min="1" value="1" style="width:100%; padding:6px; margin-bottom:8px;" required>
+    <div style="display:flex; gap:8px;">
+      <button type="submit" id="stock-popup-submit" style="flex:1; padding:6px; background:#007bff; color:white; border:none; border-radius:6px;">Trimite</button>
+      <button type="button" id="stock-popup-cancel" style="flex:1; padding:6px; border:1px solid #ccc; border-radius:6px; background:white;">Anulează</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  const popup = document.getElementById('stock-popup');
+  const form = document.getElementById('stock-popup-form');
+  const title = document.getElementById('stock-popup-title');
+  const cancel = document.getElementById('stock-popup-cancel');
+
+  function getCsrf(){
+    // read csrf token from form input
+    const input = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    return input ? input.value : '';
+  }
+
+  document.querySelectorAll('.stock-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const action = btn.dataset.action; // 'add' or 'sub'
+      const pk = btn.dataset.pk;
+
+      // set form action depending on add/sub
+      if(action === 'add'){
+        form.action = `/medicamente/adauga-stoc/${pk}/`;
+        title.textContent = 'Adaugă stoc';
+      } else {
+        form.action = `/medicamente/scade-stoc/${pk}/`;
+        title.textContent = 'Scade stoc';
+      }
+
+      // position popup near button (right side)
+      popup.style.display = 'block';
+      popup.style.left = (rect.right + 8 + window.scrollX) + 'px';
+      popup.style.top = (rect.top + window.scrollY - 10) + 'px';
+
+      // focus input
+      const qty = form.querySelector('input[name="cantitate"]');
+      qty.value = 1;
+      qty.focus();
+    });
+  });
+
+  cancel.addEventListener('click', ()=>{ popup.style.display='none'; });
+
+  // close on outside click
+  document.addEventListener('click', (e)=>{
+    if(!popup.contains(e.target) && !e.target.classList.contains('stock-btn')){
+      popup.style.display='none';
+    }
+  });
+})();
+</script>
+</body>
+</html>

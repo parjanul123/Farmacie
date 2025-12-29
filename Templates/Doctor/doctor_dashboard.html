@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard Doctor</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f6f8fa;
+      margin: 30px;
+    }
+    h2 {
+      color: #2c3e50;
+    }
+    h3 {
+      color: #34495e;
+    }
+    form {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+    button {
+      background: #27ae60;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #219150;
+    }
+    .success {
+      color: green;
+      font-weight: bold;
+    }
+    .warning {
+      color: orange;
+      font-weight: bold;
+    }
+    .error {
+      color: red;
+      font-weight: bold;
+    }
+    .card {
+      background: white;
+      padding: 15px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Bun venit, Dr. {{ doctor.user.username }}</h2>
+
+  {% if not doctor.activ %}
+  <div style="background:#fff3cd;border:1px solid #ffeeba;padding:12px;border-radius:8px;margin-bottom:16px;color:#856404;">
+    ⚠️ <strong>Profil neactivat:</strong> contul tău nu este marcat ca activ de Manager. Anumite funcții pot fi limitate. Conectează-te și vei fi activat automat.
+  </div>
+  {% endif %}
+
+  {% if success %}
+    <p class="success">{{ success }}</p>
+  {% endif %}
+
+  <h3>🧾 Creează o rețetă nouă</h3>
+  <form method="post">
+    {% csrf_token %}
+    <label>Diagnostic:</label><br>
+    <input type="text" name="diagnostic" required><br><br>
+
+    <label>Selectează pacientul:</label><br>
+    <select name="client" required>
+      {% for c in clienti %}
+        <option value="{{ c.id }}">{{ c.user.username }} ({{ c.user.email }})</option>
+      {% endfor %}
+    </select><br><br>
+
+    <label>Adaugă medicamente:</label><br>
+    <input type="text" id="medicament_input" placeholder="Caută medicament..." oninput="onMedInput(this.value)">
+    <div id="suggestions" class="suggestions" style="display:none"></div>
+    <p id="stoc_status"></p>
+
+    {% for m in medicamente %}
+      <div>
+        <input type="checkbox" name="medicamente" value="{{ m.id }}">
+        {{ m.nume }} – 
+        {% if m.stoc > 0 %}
+          <span style="color:green;">Stoc: {{ m.stoc }}</span>
+        {% else %}
+          <span style="color:red;">Fără stoc ❌</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <br>
+    <button type="submit">💊 Salvează rețeta</button>
+  </form>
+
+  <h3>📋 Rețetele create</h3>
+  {% if retete %}
+    {% for r in retete %}
+      <div class="card">
+        <strong>{{ r.client.user.username }}</strong> – {{ r.diagnostic }}
+        <br>
+        <small>Data: {{ r.data_emiterii|date:"d.m.Y H:i" }}</small><br>
+        {% if not r.trimisa %}
+          <a href="{% url 'trimite_reteta' r.id %}">📤 Trimite</a>
+        {% else %}
+          ✅ Trimisă
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>Nu ai emis nicio rețetă.</p>
+  {% endif %}
+
+  <style>
+    /* Suggestions dropdown */
+    .suggestions { position: relative; }
+    .suggest-list {
+      list-style: none;
+      margin: 4px 0 0 0;
+      padding: 0;
+      border: 1px solid #ddd;
+      background: white;
+      max-height: 200px;
+      overflow-y: auto;
+      width: 100%;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .suggest-list li {
+      padding: 8px 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .suggest-list li:hover, .suggest-list li:focus {
+      background: #f0f7ff;
+      outline: none;
+    }
+  </style>
+
+  <script>
+    // Debounced suggestions + stock checking for medicament input
+    let suggestTimer = null;
+
+    function onMedInput(val) {
+      // call verificaStoc for exact matches / status message
+      verificaStoc(val);
+
+      if (suggestTimer) clearTimeout(suggestTimer);
+      if (!val || val.length < 1) {
+        clearSuggestions();
+        return;
+      }
+      suggestTimer = setTimeout(() => fetchSuggestions(val), 250);
+    }
+
+    function fetchSuggestions(q) {
+      fetch(`/doctor/sugestii-medicament/?q=${encodeURIComponent(q)}`)
+        .then(res => res.json())
+        .then(data => renderSuggestions(data.results || []))
+        .catch(err => console.error('Eroare la încărcare sugestii:', err));
+    }
+
+    function renderSuggestions(results) {
+      const container = document.getElementById('suggestions');
+      container.innerHTML = '';
+      if (!results.length) { container.style.display = 'none'; return; }
+
+      const ul = document.createElement('ul'); ul.className = 'suggest-list';
+      results.forEach((r, idx) => {
+        const li = document.createElement('li');
+        li.tabIndex = 0;
+        li.dataset.id = r.id;
+        li.dataset.name = r.nume;
+        li.innerHTML = `<span class="s-name">${escapeHtml(r.nume)}</span><span class="s-stock">${r.stoc > 0 ? 'Stoc: ' + r.stoc : 'Fără stoc'}</span>`;
+        li.addEventListener('click', () => selectSuggestion(r));
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter') selectSuggestion(r); });
+        ul.appendChild(li);
+      });
+      container.appendChild(ul);
+      container.style.display = 'block';
+    }
+
+    function clearSuggestions() {
+      const container = document.getElementById('suggestions');
+      container.innerHTML = '';
+      container.style.display = 'none';
+    }
+
+    function selectSuggestion(r) {
+      const form = document.querySelector('form');
+      // prefer existing checkbox if present
+      let checkbox = form.querySelector(`input[type="checkbox"][name="medicamente"][value="${r.id}"]`);
+      if (checkbox) {
+        checkbox.checked = true;
+      } else {
+        // avoid duplicates
+        if (!form.querySelector(`input[type="hidden"][name="medicamente"][value="${r.id}"]`)) {
+          const hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.name = 'medicamente'; hidden.value = r.id; form.appendChild(hidden);
+        }
+      }
+      // set input value and clear suggestions
+      const input = document.getElementById('medicament_input');
+      input.value = r.nume;
+      clearSuggestions();
+      // update stoc status message
+      const msg = document.getElementById('stoc_status');
+      msg.textContent = r.stoc > 0 ? `Disponibil (${r.stoc})` : 'Fără stoc';
+      msg.className = r.stoc > 0 ? 'success' : 'error';
+    }
+
+    // keep existing verificaStoc but call fetch suggestions from onMedInput
+    function verificaStoc(nume) {
+      if (!nume || nume.length < 2) return;
+      fetch(`/doctor/verifica-stoc/?nume=${encodeURIComponent(nume)}`)
+        .then(res => res.json())
+        .then(data => {
+          const msg = document.getElementById("stoc_status");
+          msg.textContent = data.mesaj;
+          if (data.status === "ok") msg.className = "success";
+          else if (data.status === "warning") msg.className = "warning";
+          else msg.className = "error";
+        })
+        .catch(err => console.error("Eroare la verificare stoc:", err));
+    }
+
+    // small helper to escape HTML in suggestion names
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // keyboard: when pressing ArrowDown on input, focus first suggestion
+    document.addEventListener('DOMContentLoaded', () => {
+      const input = document.getElementById('medicament_input');
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          const first = document.querySelector('.suggest-list li');
+          if (first) { first.focus(); e.preventDefault(); }
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <title>Adaugă Medicament</title>
+  <style>
+    body {
+      background-color: #f4f7fb;
+      font-family: "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .card {
+      background: white;
+      padding: 40px;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      width: 400px;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0056b3; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>💊 Adaugă Medicament</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+      {% if form.non_field_errors %}
+        <div style="color:red">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      {% if edit_mode %}
+        {% for field in form %}
+          <label>{{ field.label_tag }}</label>
+          {{ field }}
+          {% if field.errors %}
+            <div style="color:red">{{ field.errors }}</div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <!-- Pharmacist form will show only name, price and quantity (mapped to stoc) -->
+        <label>Nume</label>
+        {{ form.nume }}
+
+        <label>Preț (lei)</label>
+        {{ form.pret }}
+
+        <label>Cantitate</label>
+        {{ form.cantitate }}
+      {% endif %}
+
+      <button type="submit">Adaugă</button>
+    </form>
+    <br>
+    <a href="{% url 'dashboard_farmacist' %}">⬅ Înapoi la dashboard</a>
+  </div>
+</body>
+</html>

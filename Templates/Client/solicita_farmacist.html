@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Solicită ajutor farmacist</title>
+    <style>
+        body { font-family: Arial; background: #fafafa; text-align: center; }
+        textarea { width: 400px; height: 150px; padding: 10px; margin: 10px; border-radius: 8px; border: 1px solid #ccc; }
+        button { padding: 10px 25px; background: #007BFF; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+
+<h2>💬 Solicită ajutor de la farmacist</h2>
+
+{% if mesaj %}
+<p style="color:green;">{{ mesaj }}</p>
+{% endif %}
+{% if error %}
+<p style="color:red;">{{ error }}</p>
+{% endif %}
+
+<form method="POST">
+    {% csrf_token %}
+    {{ form.mesaj }}
+    {% if form.errors %}
+      <div style="color:red;">{{ form.errors }}</div>
+    {% endif %}
+    <br>
+    <button type="submit">Trimite cererea</button>
+</form>
+
+<p><a href="{% url 'dashboard_client' %}">⏪ Înapoi la dashboard</a></p>
+
+</body>
+</html>

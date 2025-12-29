@@ -1,0 +1,18 @@
+<h2>📢 Notificări pentru {{ request.user.username }}</h2>
+
+{% if notificari %}
+  <ul>
+    {% for notif in notificari %}
+      <li style="{% if not notif.citita %}font-weight:bold; color:red;{% endif %}">
+        {{ notif.data|date:"d.m.Y H:i" }} - {{ notif.mesaj }}
+        {% if not notif.citita %}
+          <a href="{% url 'marcheaza_citita' notif.id %}">✅ Marchează ca citită</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Nicio notificare nouă.</p>
+{% endif %}
+
+<a href="{% url 'dashboard_farmacist' %}">⬅ Înapoi la dashboard</a>

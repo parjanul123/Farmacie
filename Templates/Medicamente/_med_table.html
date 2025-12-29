@@ -1,0 +1,116 @@
+{% load user_extras %}
+<table>
+  <tr>
+    <th>Nume</th>
+    <th>Producător</th>
+    <th>Stoc</th>
+    <th>Preț (lei)</th>
+    <th>Acțiuni</th>
+  </tr>
+  {% for medicament in medicamente %}
+  <tr>
+    <td>
+      {% if user.is_authenticated and user|has_farmacist %}
+        <a href="{% url 'medicamente:lista_medicamente' %}?q={{ medicament.nume|urlencode }}" target="_blank" class="med-link">{{ medicament.nume }}</a>
+        <button type="button" class="copy-link-btn" data-link="{% url 'medicamente:lista_medicamente' %}?q={{ medicament.nume|urlencode }}" title="Copiază link pentru client" style="margin-left:4px; font-size:0.9em;">🔗</button>
+      {% else %}
+        {{ medicament.nume }}
+      {% endif %}
+    </td>
+    <td>{{ medicament.producator }}</td>
+    <td><span class="med-stock" data-pk="{{ medicament.id }}">{{ medicament.stoc }}</span></td>
+    <td>{{ medicament.pret }}</td>
+    <td>
+      {% if user.is_authenticated and user|has_farmacist %}
+        <a href="{% url 'medicamente:editeaza_medicament' medicament.id %}">✏️</a>
+        — <a href="{% url 'medicamente:sterge_medicament' medicament.id %}?next={{ request.path }}">🗑️</a>
+        — <button class="stock-btn" data-action="add" data-pk="{{ medicament.id }}">➕</button>
+        <button class="stock-btn" data-action="sub" data-pk="{{ medicament.id }}">➖</button>
+      {% else %}
+        {% if medicament.stoc > 0 %}
+          <a href="{% url 'adauga_in_cos' medicament.id %}?next={{ request.path }}" class="ajax-add" data-pk="{{ medicament.id }}">🛒 Adaugă în coș</a>
+        {% else %}
+          <span style="color:red;">Fără stoc</span>
+        {% endif %}
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5">Nu există medicamente în stoc.</td></tr>
+  {% endfor %}
+</table>
+<script>
+document.addEventListener('click', function(e){
+  if(e.target && e.target.classList.contains('copy-link-btn')){
+    const link = e.target.getAttribute('data-link');
+    navigator.clipboard.writeText(window.location.origin + link).then(()=>{
+      e.target.textContent = '✅';
+      setTimeout(()=>{ e.target.textContent = '🔗'; }, 1200);
+    });
+  }
+});
+</script>
+
+<!-- Inline popup for adding/subtracting stock -->
+<div id="stock-popup" style="display:none; position:absolute; z-index:9999; background:white; border:1px solid #ddd; padding:10px; border-radius:8px; box-shadow:0 3px 12px rgba(0,0,0,0.12); width:220px;">
+  <div style="font-weight:600" id="stock-popup-title">Adaugă stoc</div>
+  <form id="stock-popup-form" method="post" style="margin-top:8px">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="">
+    <input type="number" name="cantitate" min="1" value="1" style="width:100%; padding:6px; margin-bottom:8px;" required>
+    <div style="display:flex; gap:8px;">
+      <button type="submit" id="stock-popup-submit" style="flex:1; padding:6px; background:#007bff; color:white; border:none; border-radius:6px;">Trimite</button>
+      <button type="button" id="stock-popup-cancel" style="flex:1; padding:6px; border:1px solid #ccc; border-radius:6px; background:white;">Anulează</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  const popup = document.getElementById('stock-popup');
+  const form = document.getElementById('stock-popup-form');
+  const title = document.getElementById('stock-popup-title');
+  const cancel = document.getElementById('stock-popup-cancel');
+
+  document.querySelectorAll('.stock-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rect = e.target.getBoundingClientRect();
+      const action = btn.dataset.action; // 'add' or 'sub'
+      const pk = btn.dataset.pk;
+
+      // set form action depending on add/sub
+      if(action === 'add'){
+        form.action = `/medicamente/adauga-stoc/${pk}/`;
+        title.textContent = 'Adaugă stoc';
+      } else {
+        form.action = `/medicamente/scade-stoc/${pk}/`;
+        title.textContent = 'Scade stoc';
+      }
+
+      // position popup near button (right side)
+      popup.style.display = 'block';
+      popup.style.left = (rect.right + 8 + window.scrollX) + 'px';
+      popup.style.top = (rect.top + window.scrollY - 10) + 'px';
+
+      // set next to current page so server can redirect back
+      const nextInput = form.querySelector('input[name="next"]');
+      if(nextInput) nextInput.value = window.location.pathname + window.location.search;
+
+      // focus input
+      const qty = form.querySelector('input[name="cantitate"]');
+      qty.value = 1;
+      qty.focus();
+    });
+  });
+
+  cancel.addEventListener('click', ()=>{ popup.style.display='none'; });
+
+  // close on outside click
+  document.addEventListener('click', (e)=>{
+    if(!popup.contains(e.target) && !e.target.classList.contains('stock-btn')){
+      popup.style.display='none';
+    }
+  });
+})();
+</script>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <title>Confirmare ștergere</title>
+  <style>body{font-family:Segoe UI, Arial; padding:30px;} .card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08);max-width:600px}</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Confirmare ștergere {{ type }}</h2>
+    <p>Ești sigur(ă) că vrei să ștergi <strong>{{ object }}</strong> ? Această acțiune va șterge și contul asociat.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" style="background:#d9534f;color:white;padding:8px;border:none;border-radius:6px">Da, șterge</button>
+      <a href="{% url cancel_url %}" style="margin-left:12px">Anulează</a>
+    </form>
+  </div>
+</body>
+</html>

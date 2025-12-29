@@ -1,0 +1,28 @@
+<h1>👨‍💼 Manager Dashboard</h1>
+
+<h2>Farmaciști</h2>
+<ul>
+  {% for f in farmacisti %}
+    <li>
+      {{ f.user.username }} – {{ f.magazin }}
+      — <a href="{% url 'sterge_farmacist' f.id %}">🗑️ Șterge</a>
+    </li>
+  {% empty %}
+    <li>Nu există farmaciști înregistrați.</li>
+  {% endfor %}
+</ul>
+
+<h2>Doctori</h2>
+<ul>
+  {% for d in doctori %}
+    <li>
+      {{ d.user.username }} – {{ d.specializare }}
+      — <a href="{% url 'sterge_doctor' d.id %}">🗑️ Șterge</a>
+    </li>
+  {% empty %}
+    <li>Nu există doctori înregistrați.</li>
+  {% endfor %}
+</ul>
+
+<a href="{% url 'adauga_farmacist' %}">➕ Adaugă Farmacist</a><br>
+<a href="{% url 'adauga_doctor' %}">➕ Adaugă Doctor</a>

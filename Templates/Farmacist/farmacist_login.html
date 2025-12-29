@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autentificare Farmacist</title>
+    <style>
+        body {
+            background-color: #f4f7fb;
+            font-family: "Segoe UI", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .card {
+            background: white;
+            padding: 30px 40px;
+            border-radius: 18px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            width: 380px;
+            text-align: center;
+        }
+        h2 { margin-bottom: 15px; }
+        input {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            width: 100%;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 15px;
+        }
+        button:hover { background-color: #0056b3; }
+        .error { color: red; margin-bottom: 10px; }
+        .success { color: green; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>💊 Autentificare Farmacist</h2>
+
+    {% if error %}
+        <p class="error">{{ error }}</p>
+    {% endif %}
+    {% if success %}
+        <p class="success">{{ success }}</p>
+    {% endif %}
+
+    <!-- Formular pentru generarea parolei -->
+    <form method="post">
+        {% csrf_token %}
+        <input type="text" name="username" placeholder="Nume utilizator"
+               value="{{ username|default:'' }}" required>
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button type="submit" name="genereaza">Generează parolă temporară</button>
+    </form>
+
+    {% if show_password_form %}
+    <hr style="margin: 25px 0;">
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="username" value="{{ username }}">
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <input type="password" name="parola" placeholder="Introdu parola temporară" required>
+        <button type="submit" name="autentificare">Autentificare</button>
+    </form>
+    {% endif %}
+</div>
+</body>
+</html>
