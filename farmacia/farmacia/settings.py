@@ -77,16 +77,13 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'postgres',
-        'USER': 'postgres.rxlevmwerjhymsjhxpru',
-        'PASSWORD': 'Info!12345',  # Atenție! Parola corectă din Supabase (fără extra spații)
-        'HOST': 'aws-1-eu-west-1.pooler.supabase.com',
+        'USER': 'Famacie',
+        'PASSWORD': 'Parjanul!12',
+        'HOST': 'aws-1-eu-west-1.pooler.supabase.com',  # pune aici host-ul din dashboard
         'PORT': '5432',
-        'OPTIONS': {
-            'sslmode': 'require',
-        },
+        'OPTIONS': {'sslmode': 'require'},
     }
 }
-
 
 
 # Password validation
@@ -129,7 +126,6 @@ STATIC_URL = 'static/'
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
-EMAIL_USE_TLS = True
 
 # înlocuiește cu adresa ta de email reală
 EMAIL_HOST_USER = 'sebi.dolca@gmail.com'

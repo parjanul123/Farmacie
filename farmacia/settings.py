@@ -83,8 +83,9 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'postgres',
-        'USER': 'postgres.rxlevmwerjhymsjhxpru',
-        'PASSWORD': 'Info!12345',
+        'USER': 'postgres.imepiosrdrotbentwdah',
+        'PASSWORD': 'Parjanul!12',
+        # Host pooled din Supabase (regiune eu-west-1); înlocuiește dacă dashboard-ul indică altă regiune
         'HOST': 'aws-1-eu-west-1.pooler.supabase.com',
         'PORT': '5432',
         'OPTIONS': {'sslmode': 'require'},
